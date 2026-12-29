@@ -3,56 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>نوفا - Nova AI</title>
-<script src="https://js.puter.com/v2/"></script>
+<title>نوفا</title>
 <style>
-:root{--bg:#f4f5fb;--card:#fff;--text:#1b1c28;--a:#7c4dff;--b:#00c2ff;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#0b0c1a;--card:#191b30;--text:#eef;color-scheme:dark}}
+:root{--bg:#f4f5fb;--card:#fff;--text:#1b1c28;--a:#7c4dff}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0c1a;--card:#191b30;--text:#eef}}
 *{box-sizing:border-box}
 body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}
-header{display:flex;gap:8px;align-items:center;padding:10px;background:linear-gradient(90deg,var(--a),var(--b));color:#fff}
-header b{flex:1;font-size:1.3em}
-button,.pick{font:inherit;border:0;border-radius:20px;padding:8px 12px;background:var(--card);color:var(--text);cursor:pointer;transition:.2s;white-space:nowrap}
-button:active{transform:scale(.92)}
+header{padding:12px;background:linear-gradient(90deg,var(--a),#00c2ff);color:#fff;font-size:1.3em;font-weight:bold}
+button{font:inherit;border:0;border-radius:20px;padding:8px 14px;background:var(--card);color:var(--text)}
 button.on,#send{background:var(--a);color:#fff}
 #chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
-.msg{max-width:90%;padding:11px 14px;border-radius:18px;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-end;box-shadow:0 2px 8px #0002;animation:in .35s ease}
+.msg{max-width:90%;padding:11px 14px;border-radius:18px;background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-end;animation:in .35s ease}
 .me{align-self:flex-start;background:var(--a);color:#fff}
-.wait{animation:pulse 1s infinite}
-@keyframes in{from{opacity:0;transform:translateY(18px) scale(.95)}}
-@keyframes pulse{50%{opacity:.35}}
-.copy{display:block;font-size:.8em;margin-top:6px;background:#8882}
+@keyframes in{from{opacity:0;transform:translateY(18px)}}
 img{max-width:100%;border-radius:12px}
-iframe{width:75vw;max-width:600px;height:420px;border:0;border-radius:12px;background:#fff;display:block}
-a{color:var(--b)}
+iframe{width:75vw;height:420px;border:0;background:#fff;display:block}
 #modes,#bar{display:flex;gap:6px;padding:8px}
-#modes{overflow-x:auto;flex-shrink:0}
-#input{flex:1;min-width:0;font:inherit;padding:10px 14px;border-radius:20px;border:1px solid #8886;background:var(--card);color:var(--text)}
+#input{flex:1;min-width:0;font:inherit;padding:10px;border-radius:20px;border:1px solid #8886;background:var(--card);color:var(--text)}
 </style>
 </head>
 <body>
-<header><b>✨ نوفا</b><button id="clear">جديدة</button><button id="login">دخول GitHub</button></header>
-<div id="chat"></div>
+<header>✨ نوفا</header>
+<div id="chat"><div class="msg">هلا بيك! آني نوفا، شلون أساعدك؟</div></div>
 <div id="modes">
 <button data-m="chat" class="on">💬 سوالف</button>
-<button data-m="search">🔎 بحث</button>
 <button data-m="image">🖼️ صورة</button>
 <button data-m="game">🎮 لعبة</button>
-<label class="pick">📎 حلل صورة<input id="file" type="file" accept="image/*" hidden></label>
 </div>
-<div id="bar"><button id="mic">🎤</button><input id="input" placeholder="اسأل نوفا..."><button id="send">إرسال</button></div>
+<div id="bar"><input id="input" placeholder="اسأل نوفا..."><button id="send">إرسال</button></div>
 <script>
 const $ = id => document.getElementById(id);
-const system = {role:"system", content:"اسمك نوفا، مساعد ذكاء اصطناعي ودود وذكي. تساعد بالأسئلة والدراسة والبرمجة والكتابة والأفكار. رد بلهجة المستخدم، بدقة ووضوح، وإذا ما تعرف كول ما أعرف."};
-let mode = "chat", key = "nova:guest", history = [], picture = null;
+const history = [];
+const system = {role:"system", content:"اسمك نوفا، مساعد ودود وذكي. رد بلهجة المستخدم بوضوح."};
+let mode = "chat";
 
-function copyButton(box, text) {
-  const b = document.createElement("button");
-  b.className = "copy";
-  b.textContent = "📋 نسخ";
-  b.onclick = () => navigator.clipboard.writeText(text).then(() => b.textContent = "تم ✓");
-  box.appendChild(b);
-}
 function add(text, cls = "") {
   const d = document.createElement("div");
   d.className = "msg " + cls;
@@ -61,120 +45,55 @@ function add(text, cls = "") {
   $("chat").scrollTop = $("chat").scrollHeight;
   return d;
 }
-function load() {
-  try { history = JSON.parse(localStorage.getItem(key)) || []; } catch { history = []; }
-  $("chat").textContent = "";
-  add("هلا بيك! آني نوفا ✨ شلون أساعدك؟");
-  history.forEach(m => {
-    const d = add(m.content, m.role === "user" ? "me" : "");
-    if (m.role === "assistant") copyButton(d, m.content);
+async function ask(messages) {
+  const r = await fetch("https://text.pollinations.ai/openai", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({model: "openai", messages})
   });
+  if (!r.ok) throw new Error("الخدمة مشغولة أو متوقفة (" + r.status + ")");
+  return (await r.json()).choices[0].message.content;
 }
-function save() { try { localStorage.setItem(key, JSON.stringify(history.slice(-30))); } catch {} }
-load();
-
 $("modes").onclick = e => {
   const b = e.target.closest("button");
   if (!b) return;
   mode = b.dataset.m;
   document.querySelectorAll("#modes button").forEach(x => x.classList.toggle("on", x === b));
 };
-$("clear").onclick = () => { history = []; save(); load(); };
-
-$("file").onchange = e => {
-  const f = e.target.files[0];
-  if (!f) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    picture = reader.result;
-    add("📎 الصورة جاهزة، اكتب سؤالك عنها واضغط إرسال");
-  };
-  reader.readAsDataURL(f);
-  e.target.value = "";
-};
-
-const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-$("mic").onclick = () => {
-  if (!Speech) return alert("متصفحك ما يدعم الإدخال بالصوت");
-  const r = new Speech();
-  r.lang = "ar-IQ";
-  r.onresult = e => $("input").value = e.results[0][0].transcript;
-  r.start();
-};
-
 async function send() {
   const q = $("input").value.trim();
   if (!q || $("send").disabled) return;
-  const m = mode;
   $("input").value = "";
-  $("send").disabled = $("clear").disabled = $("login").disabled = true;
+  $("send").disabled = true;
   add(q, "me");
-  const out = add("نوفا دتفكر...", "wait");
+  const out = add("دا أفكر...");
   try {
-    if (picture) {
-      const r = String(await puter.ai.chat(q, picture));
-      picture = null;
-      out.textContent = r;
-      copyButton(out, r);
-    } else if (m === "image") {
-      const img = await puter.ai.txt2img("Photorealistic photo: " + q);
+    if (mode === "image") {
+      const img = new Image();
+      img.src = "https://image.pollinations.ai/prompt/" + encodeURIComponent("photorealistic, " + q);
+      await img.decode();
       out.textContent = "";
       out.appendChild(img);
-    } else if (m === "game") {
-      const r = await puter.ai.chat("Make a complete mobile-friendly touch game in one HTML file. Return only HTML. Request: " + q);
-      const code = String(r).replace(/```html|```/g, "").trim();
+    } else if (mode === "game") {
+      const code = (await ask([{role:"user", content:"Make a mobile touch game in one HTML file. Return only HTML: " + q}])).replace(/```html|```/g, "");
       const frame = document.createElement("iframe");
       frame.sandbox = "allow-scripts";
       frame.srcdoc = code;
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(new Blob([code], {type:"text/html"}));
-      a.download = "game.html";
-      a.textContent = "⬇️ نزّل اللعبة";
       out.textContent = "";
-      out.append(frame, a);
+      out.appendChild(frame);
     } else {
-      const msgs = [system, ...history.slice(-20), {role:"user", content:q}];
-      const opts = m === "search" ? {model:"openai/gpt-5.5", tools:[{type:"web_search"}]} : {};
-      const r = String(await puter.ai.chat(msgs, opts));
-      out.textContent = r;
-      copyButton(out, r);
-      history.push({role:"user", content:q}, {role:"assistant", content:r});
-      save();
+      const message = {role:"user", content:q};
+      const reply = await ask([system, ...history.slice(-12), message]);
+      out.textContent = reply;
+      history.push(message, {role:"assistant", content:reply});
     }
   } catch (e) {
-    out.textContent = "صار خطأ: " + (e?.message || e?.error?.message || "جرب مرة ثانية، يمكن خلص الرصيد المجاني");
+    out.textContent = "صار خطأ، جرب بعد شوي. " + e.message;
   }
-  out.classList.remove("wait");
-  $("send").disabled = $("clear").disabled = $("login").disabled = false;
+  $("send").disabled = false;
 }
 $("send").onclick = send;
 $("input").onkeydown = e => { if (e.key === "Enter") send(); };
-</script>
-
-<script type="module">
-// الصق إعدادات Firebase مالتك هنا
-const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: ""
-};
-const btn = document.getElementById("login");
-if (!firebaseConfig.apiKey) {
-  btn.onclick = () => alert("تسجيل الدخول يحتاج تلصق إعدادات Firebase بالكود");
-} else {
-  const base = "https://www.gstatic.com/firebasejs/10.12.2/";
-  const { initializeApp } = await import(base + "firebase-app.js");
-  const { getAuth, GithubAuthProvider, signInWithPopup, signOut, onAuthStateChanged } = await import(base + "firebase-auth.js");
-  const auth = getAuth(initializeApp(firebaseConfig));
-  btn.onclick = () => (auth.currentUser ? signOut(auth) : signInWithPopup(auth, new GithubAuthProvider()))
-    .catch(e => alert(e.message));
-  onAuthStateChanged(auth, u => {
-    btn.textContent = u ? "خروج" : "دخول GitHub";
-    key = "nova:" + (u ? u.uid : "guest");
-    load();
-  });
-}
 </script>
 </body>
 </html>
